@@ -340,6 +340,48 @@ func TestEnsureKeychainAccessSkippedForOnePasswordBackend(t *testing.T) {
 	}
 }
 
+func TestGuardNonInteractiveOnePassword(t *testing.T) {
+	t.Setenv("GOG_KEYRING_BACKEND", "")
+	t.Setenv(secrets.OnePasswordAuthEnv, "")
+	t.Setenv(secrets.OnePasswordServiceAccountEnv, "")
+
+	layout := config.Layout{ConfigDir: t.TempDir()}
+	store := config.NewConfigStore(layout)
+	if err := store.Write(config.File{
+		KeyringBackend:  secrets.KeyringBackendOnePassword,
+		OnePasswordAuth: "desktop",
+	}); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	runtime := &app.Runtime{
+		Layout: layout,
+		Config: store,
+		KeyringOptions: &secrets.OpenOptions{
+			Backend: secrets.KeyringBackendOnePassword,
+		},
+	}
+
+	err := guardNonInteractiveOnePassword(runtime, true)
+	if err == nil || !strings.Contains(err.Error(), "--no-input") {
+		t.Fatalf("expected actionable no-input error, got %v", err)
+	}
+	if err := guardNonInteractiveOnePassword(runtime, false); err != nil {
+		t.Fatalf("interactive command should be allowed: %v", err)
+	}
+	t.Setenv(secrets.OnePasswordAuthEnv, "service-account")
+	if err := guardNonInteractiveOnePassword(runtime, true); err != nil {
+		t.Fatalf("service-account auth should be allowed: %v", err)
+	}
+
+	t.Setenv(secrets.OnePasswordAuthEnv, "auto")
+	if err := store.Write(config.File{KeyringBackend: secrets.KeyringBackendOnePassword}); err != nil {
+		t.Fatalf("write auto config: %v", err)
+	}
+	if err := guardNonInteractiveOnePassword(runtime, true); err != nil {
+		t.Fatalf("unconfigured auto auth should reach the backend's non-interactive error: %v", err)
+	}
+}
+
 func TestAddOnePasswordEnvChecks(t *testing.T) {
 	t.Setenv(secrets.OnePasswordVaultEnv, "")
 	t.Setenv(secrets.OnePasswordAuthEnv, "")

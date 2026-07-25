@@ -285,7 +285,23 @@ func tokenSourceForAvailableAccountAuthWithStoredScopeCheck(
 		return serviceAccountTS, nil
 	}
 
-	client, creds, err := clientCredentialsForAccount(ctx, dependencies, email)
+	client, err := dependencies.resolveClient(email, authclient.ClientOverrideFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+
+	accessTokenCacheDir, err := dependencies.accessTokenCacheDir()
+	if err != nil {
+		return nil, err
+	}
+
+	if ts, ok := cachedAccessTokenSource(accessTokenCacheDir, client, email, scopes, requireStoredGrant, time.Now()); ok {
+		slog.Debug("using cached access token", "serviceLabel", serviceLabel, "email", email, "client", client)
+
+		return ts, nil
+	}
+
+	creds, err := dependencies.readCredentials(client)
 	if err != nil {
 		return nil, err
 	}

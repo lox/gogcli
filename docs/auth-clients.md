@@ -63,7 +63,9 @@ Shows stored credential files plus any configured domain mappings.
 ## Migration notes
 
 - Legacy `token:<email>` entries are copied to `token:default:<email>` the first time they are read.
-- Legacy `default_account` is still respected for the default client.
+- The legacy keyring `default_account` entry is still respected for the default
+  client. The `config.json` field with the same name is non-secret routing
+  metadata checked before any keyring default.
 - Browser, manual, remote, and account-manager authorization use S256 PKCE.
   Manual state includes a short-lived verifier under the active `gog` config
   directory. Keep the same `GOG_HOME` and `--client` between remote steps.

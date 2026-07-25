@@ -49,6 +49,7 @@ Human hints and progress should stay on stderr; stdout is for data.
   shell. `GOG_KEYRING_BACKEND=file`, `GOG_KEYRING_PASSWORD`, and `HOME` must be
   present in the process that launches `gog`.
 - Use `--no-input` in automation so auth/keyring prompts fail clearly.
+- Gog honors `Retry-After` and applies bounded retries for 429/5xx responses; do not add fixed sleeps between ordinary calls.
 - Use `--dry-run` first where commands support it.
 - Use `--readonly` for tasks that must not mutate Google data; remove it only
   for the exact write the user approved.

@@ -304,9 +304,20 @@ func (c *AuthAddCmd) Run(ctx context.Context, flags *RootFlags) error {
 			return err
 		}
 	}
+	return writeAuthAddResult(ctx, u, authorizedEmail, serviceNames, client)
+}
+
+func writeAuthAddResult(
+	ctx context.Context,
+	u *ui.UI,
+	authorizedEmail string,
+	serviceNames []string,
+	client string,
+) error {
 	if err := clearAccessTokenCache(ctx); err != nil {
 		return err
 	}
+
 	if outfmt.IsJSON(ctx) {
 		return outfmt.WriteJSON(ctx, stdoutWriter(ctx), map[string]any{
 			"stored":   true,
@@ -318,6 +329,7 @@ func (c *AuthAddCmd) Run(ctx context.Context, flags *RootFlags) error {
 	u.Out().Linef("email\t%s", authorizedEmail)
 	u.Out().Linef("services\t%s", strings.Join(serviceNames, ","))
 	u.Out().Linef("client\t%s", client)
+
 	return nil
 }
 

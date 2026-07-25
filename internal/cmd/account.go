@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -55,11 +56,38 @@ func requireAccount(flags *RootFlags) (string, error) {
 		return finalizeRequiredAccount(flags, accessTokenPlaceholderAccount), nil
 	}
 
+	if account, ok, err := locallyConfiguredDefaultAccount(flags); err != nil {
+		return "", err
+	} else if ok {
+		return account, nil
+	}
+
 	if account, ok := inferredStoredAccount(client, flags); ok {
 		return account, nil
 	}
 
-	return "", usage("missing --account (or set GOG_ACCOUNT, set default via `gog auth manage`, or store exactly one token)")
+	return "", usage("missing --account (or set GOG_ACCOUNT, run `gog config set default_account <email>`, set a keyring default via `gog auth manage`, or store exactly one token)")
+}
+
+func locallyConfiguredDefaultAccount(flags *RootFlags) (string, bool, error) {
+	store, err := accountConfigStore(flags)
+	if err != nil {
+		if errors.Is(err, errRuntimeRequired) {
+			return "", false, nil
+		}
+
+		return "", false, err
+	}
+	cfg, err := store.Read()
+	if err != nil {
+		return "", false, err
+	}
+	account := strings.TrimSpace(cfg.DefaultAccount)
+	if account == "" {
+		return "", false, nil
+	}
+
+	return account, true, nil
 }
 
 func isADCAuthMode(flags *RootFlags) bool {

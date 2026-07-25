@@ -422,6 +422,57 @@ func TestCalendarUpdateCmd_RunJSON(t *testing.T) {
 	}
 }
 
+func TestCalendarUpdateCmd_VerifyReturnsReadback(t *testing.T) {
+	var patchCalls, getCalls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/calendar/v3")
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPatch && path == "/calendars/cal@example.com/events/ev":
+			patchCalls++
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":      "ev",
+				"summary": "Patch response",
+			})
+		case r.Method == http.MethodGet && path == "/calendars/cal@example.com/events/ev":
+			getCalls++
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":      "ev",
+				"summary": "Verified readback",
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	svc, err := calendar.NewService(context.Background(),
+		option.WithoutAuthentication(),
+		option.WithHTTPClient(srv.Client()),
+		option.WithEndpoint(srv.URL+"/"),
+	)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	ctx, output := newCalendarTestJSONContext(t, svc)
+
+	if err := runKong(t, &CalendarUpdateCmd{}, []string{
+		"cal@example.com",
+		"ev",
+		"--summary", "Updated",
+		"--scope", "all",
+		"--verify",
+	}, ctx, &RootFlags{Account: "a@b.com"}); err != nil {
+		t.Fatalf("runKong: %v", err)
+	}
+	if patchCalls != 1 || getCalls != 1 {
+		t.Fatalf("patch calls = %d, get calls = %d", patchCalls, getCalls)
+	}
+	if !strings.Contains(output.String(), "Verified readback") || strings.Contains(output.String(), "Patch response") {
+		t.Fatalf("unexpected output: %q", output.String())
+	}
+}
+
 func TestCalendarUpdateCmd_AttachmentsReplaceAndClear(t *testing.T) {
 	var patchCalls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

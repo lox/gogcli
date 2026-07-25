@@ -484,6 +484,40 @@ func TestGmailSendDryRunWithInactiveGuardsSkipsAccountResolution(t *testing.T) {
 	}
 }
 
+func TestNoInputGuardsPreRunAccountResolution(t *testing.T) {
+	store := config.NewConfigStore(config.Layout{ConfigDir: t.TempDir()})
+	if err := store.Write(config.File{
+		KeyringBackend:  secrets.KeyringBackendOnePassword,
+		OnePasswordAuth: "desktop",
+		NoSendAccounts:  map[string]bool{"blocked@example.com": true},
+	}); err != nil {
+		t.Fatalf("WriteConfig: %v", err)
+	}
+
+	runtime := &app.Runtime{
+		Config: store,
+		KeyringOptions: &secrets.OpenOptions{
+			Backend: secrets.KeyringBackendOnePassword,
+		},
+	}
+	runtime.Auth.OpenSecretsStore = func() (secrets.Store, error) {
+		t.Fatal("--no-input pre-run enforcement must not open the 1Password store")
+		return nil, errors.New("unexpected secret-store open")
+	}
+
+	result := executeWithTestRuntime(t, []string{
+		"--no-input",
+		"gmail", "send",
+		"--to", "a@example.com",
+		"--subject", "S",
+		"--body", "B",
+		"--dry-run",
+	}, runtime)
+	if result.err != nil {
+		t.Fatalf("expected dry-run success, got %v\nstderr=%q", result.err, result.stderr)
+	}
+}
+
 func TestConfigIndependentCommandsDoNotRequireHome(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")

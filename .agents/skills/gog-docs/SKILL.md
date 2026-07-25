@@ -23,6 +23,8 @@ gog --readonly --account user@example.com docs cat DOCUMENT_ID --json --wrap-unt
 - Use `--readonly` when the task must not mutate Google data.
 - Use `--no-input` in automation and `--dry-run` before supported writes.
 - Confirm the exact account, object, and mutation before any write or delete.
+- Gog honors `Retry-After` and retries bounded 429/5xx responses; do not add fixed sleeps between ordinary calls.
+
 
 ## Commands
 

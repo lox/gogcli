@@ -699,3 +699,31 @@ func TestOpenKeyringUsesOnePasswordBackend(t *testing.T) {
 		t.Fatalf("expected onePasswordKeyring, got %T", ring)
 	}
 }
+
+func TestWrapOnePasswordOpenErrorExplainsDeniedDesktopAuthorization(t *testing.T) {
+	cause := fmt.Errorf("open item: %w", errTestDeniedAuthorization)
+
+	err := wrapOnePasswordOpenError(cause, onePasswordAuthDesktop)
+	if !errors.Is(err, cause) {
+		t.Fatalf("error does not wrap cause: %v", err)
+	}
+
+	for _, want := range []string{"desktop authorization was denied", "approve gog", "access_token_cache"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q missing %q", err, want)
+		}
+	}
+}
+
+func TestWrapOnePasswordOpenErrorDoesNotDescribeServiceAccountAsDesktop(t *testing.T) {
+	err := wrapOnePasswordOpenError(errTestDeniedAuthorization, onePasswordAuthServiceAccount)
+	if strings.Contains(err.Error(), "desktop authorization") {
+		t.Fatalf("service-account error described as desktop auth: %v", err)
+	}
+
+	if !errors.Is(err, errTestDeniedAuthorization) {
+		t.Fatalf("error does not wrap cause: %v", err)
+	}
+}
+
+var errTestDeniedAuthorization = errors.New("error { msg: denied authorization for SDK client, inner: none }")

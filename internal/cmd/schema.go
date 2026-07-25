@@ -8,6 +8,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/steipete/gogcli/internal/googleapi"
 	"github.com/steipete/gogcli/internal/outfmt"
 )
 
@@ -27,6 +28,14 @@ type schemaAutomation struct {
 	OutputFormats []string          `json:"output_formats"`
 	ExitCodes     map[string]int    `json:"exit_codes"`
 	Safety        schemaSafetyState `json:"safety"`
+	Retries       schemaRetryPolicy `json:"retries"`
+}
+
+type schemaRetryPolicy struct {
+	RateLimitRetries int    `json:"rate_limit_retries"`
+	ServerRetries    int    `json:"server_retries"`
+	HonorsRetryAfter bool   `json:"honors_retry_after"`
+	Backoff          string `json:"backoff"`
 }
 
 type schemaSafetyState struct {
@@ -186,6 +195,12 @@ func buildSchemaAutomation(ctx context.Context, flags *RootFlags, profile bakedS
 		OutputFormats: []string{"json", "plain"},
 		ExitCodes:     stableExitCodes(),
 		Safety:        safety,
+		Retries: schemaRetryPolicy{
+			RateLimitRetries: googleapi.MaxRateLimitRetries,
+			ServerRetries:    googleapi.Max5xxRetries,
+			HonorsRetryAfter: true,
+			Backoff:          "bounded exponential with jitter",
+		},
 	}, nil
 }
 

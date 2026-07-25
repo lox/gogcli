@@ -75,6 +75,7 @@ gog calendar (cal) update (edit,set) <calendarId> <eventId> [flags]
 | `--to` | `string` |  | New end time (RFC3339; set empty to clear) |
 | `--transparency` | `string` |  | Show as busy (opaque) or free (transparent). Aliases: busy, free |
 | `-v`<br>`--verbose` | `bool` |  | Enable verbose logging |
+| `--verify` | `bool` |  | Read the event back after updating and return the verified server state |
 | `--version` | `kong.VersionFlag` |  | Print version and exit |
 | `--visibility` | `string` |  | Event visibility: default, public, private, confidential |
 | `--with-meet` | `bool` |  | Create a Google Meet video conference for this event |

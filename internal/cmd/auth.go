@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/steipete/gogcli/internal/app"
 	"github.com/steipete/gogcli/internal/config"
+	"github.com/steipete/gogcli/internal/googleapi"
 	"github.com/steipete/gogcli/internal/googleauth"
 	"github.com/steipete/gogcli/internal/secrets"
 )
@@ -46,10 +48,100 @@ func configuredAccessTokenCacheDir(ctx context.Context) (string, error) {
 func clearAccessTokenCache(ctx context.Context) error {
 	layout, err := commandLayout(ctx, config.PathKindState)
 	if err != nil {
-		return nil
+		if errors.Is(err, errRuntimeRequired) || errors.Is(err, errIncompleteRuntimeLayout) {
+			return nil
+		}
+
+		return err
 	}
 
 	return os.RemoveAll(layout.AccessTokenCacheDir())
+}
+
+type accessTokenCacheStatus struct {
+	Enabled bool
+	Dir     string
+	Summary googleapi.AccessTokenCacheSummary
+}
+
+func inspectConfiguredAccessTokenCache(ctx context.Context, cfg config.File) (accessTokenCacheStatus, error) {
+	status := accessTokenCacheStatus{Enabled: cfg.AccessTokenCache}
+	layout, err := commandLayout(ctx, config.PathKindState)
+	if err != nil {
+		if errors.Is(err, errRuntimeRequired) || errors.Is(err, errIncompleteRuntimeLayout) {
+			return status, nil
+		}
+
+		return status, err
+	}
+	status.Dir = layout.AccessTokenCacheDir()
+	status.Summary, err = googleapi.InspectAccessTokenCache(status.Dir, time.Now())
+	if err != nil {
+		return status, err
+	}
+
+	return status, nil
+}
+
+func guardNonInteractiveOnePassword(runtime *app.Runtime, noInput bool) error {
+	if !noInput {
+		return nil
+	}
+	backend, err := runtimeKeyringBackendInfo(runtime)
+	if err != nil || backend.Value != secrets.KeyringBackendOnePassword {
+		return err
+	}
+	if configErr := configureRuntimeConfig(runtime); configErr != nil {
+		return configErr
+	}
+	cfg, err := runtime.Config.Read()
+	if err != nil {
+		return err
+	}
+	authMode := secrets.NormalizeOnePasswordAuthMode(cfg.OnePasswordAuth)
+	if envMode := secrets.NormalizeOnePasswordAuthMode(os.Getenv(secrets.OnePasswordAuthEnv)); envMode != "" {
+		authMode = envMode
+	}
+	if authMode == "service-account" {
+		return nil
+	}
+	if authMode == literalAuto {
+		if strings.TrimSpace(os.Getenv(secrets.OnePasswordServiceAccountEnv)) != "" {
+			return nil
+		}
+		account := strings.TrimSpace(cfg.OnePasswordAccount)
+		if envAccount := strings.TrimSpace(os.Getenv(secrets.OnePasswordAccountEnv)); envAccount != "" {
+			account = envAccount
+		}
+		if account == "" {
+			return nil
+		}
+	}
+
+	return errors.New("1Password desktop authorization would require interaction but --no-input is set; retry once without --no-input to approve gog, or use 1Password service-account auth")
+}
+
+func installNonInteractiveSecretStoreGuards(runtime *app.Runtime, noInput bool) {
+	if !noInput {
+		return
+	}
+
+	baseOpenSecretsStore := runtime.Auth.OpenSecretsStore
+	baseOpenSecretStore := runtime.Auth.OpenSecretStore
+	runtime.Auth.OpenSecretsStore = func() (secrets.Store, error) {
+		if err := guardNonInteractiveOnePassword(runtime, true); err != nil {
+			return nil, err
+		}
+
+		return baseOpenSecretsStore()
+	}
+	runtime.Auth.OpenSecretStore = func() (secrets.SecretStore, error) {
+		if err := guardNonInteractiveOnePassword(runtime, true); err != nil {
+			return nil, err
+		}
+
+		return baseOpenSecretStore()
+	}
 }
 
 func authorizeGoogleAccount(ctx context.Context, opts googleauth.AuthorizeOptions) (string, error) {

@@ -146,6 +146,9 @@ func TestAuthStatusCmd_JSON(t *testing.T) {
 	if !strings.Contains(out, "\"keyring\"") || !strings.Contains(out, "\"config\"") {
 		t.Fatalf("unexpected status output: %q", out)
 	}
+	if strings.Contains(out, "0001-01-01") {
+		t.Fatalf("empty cache emitted a zero next_expiry: %q", out)
+	}
 }
 
 func TestAuthStatusCmd_JSONReportsLegacyCredentialsPath(t *testing.T) {

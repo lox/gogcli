@@ -85,6 +85,7 @@ Generated from `gog schema --json`.
       - [`gog calendar (cal) alias list`](commands/gog-calendar-alias-list.md) - List calendar aliases
       - [`gog calendar (cal) alias set <alias> <calendarId>`](commands/gog-calendar-alias-set.md) - Set a calendar alias
       - [`gog calendar (cal) alias unset <alias>`](commands/gog-calendar-alias-unset.md) - Remove a calendar alias
+    - [`gog calendar (cal) availability (planning-data,schedule-context) --from=STRING --to=STRING [<calendarIds>] [flags]`](commands/gog-calendar-availability.md) - Fetch events, participant free/busy, and calendar timezones in one call
     - [`gog calendar (cal) calendars [flags]`](commands/gog-calendar-calendars.md) - List calendars
     - [`gog calendar (cal) changed [<calendarId>] [flags]`](commands/gog-calendar-changed.md) - List most recently changed events (including deletions)
     - [`gog calendar (cal) colors`](commands/gog-calendar-colors.md) - Show calendar colors

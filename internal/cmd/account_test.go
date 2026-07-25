@@ -64,6 +64,31 @@ func TestRequireAccount_UsesEnv(t *testing.T) {
 	}
 }
 
+func TestRequireAccount_UsesLocalDefaultBeforeSecretStore(t *testing.T) {
+	t.Setenv("GOG_ACCOUNT", "")
+	store := config.NewConfigStore(config.Layout{ConfigDir: t.TempDir()})
+	if err := store.Write(config.File{DefaultAccount: "local@example.com"}); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	flags := &RootFlags{
+		configStoreResolver: func() (*config.ConfigStore, error) { return store, nil },
+		authOperations: app.AuthOperations{
+			OpenSecretsStore: func() (secrets.Store, error) {
+				t.Fatal("secret store should not open when default_account is configured")
+				return nil, errors.New("unreachable")
+			},
+		},
+	}
+
+	got, err := requireAccount(flags)
+	if err != nil {
+		t.Fatalf("requireAccount: %v", err)
+	}
+	if got != "local@example.com" {
+		t.Fatalf("account = %q", got)
+	}
+}
+
 func TestRequireAccount_ResolvesAliasFlag(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

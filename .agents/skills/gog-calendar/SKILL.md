@@ -23,6 +23,11 @@ gog --readonly --account user@example.com calendar events --today --json --wrap-
 - Use `--readonly` when the task must not mutate Google data.
 - Use `--no-input` in automation and `--dry-run` before supported writes.
 - Confirm the exact account, object, and mutation before any write or delete.
+- Gog honors `Retry-After` and retries bounded 429/5xx responses; do not add fixed sleeps between ordinary calls.
+
+- Use `calendar availability` to fetch detailed events, participant free/busy, and calendar timezones in one call.
+- Use `calendar update --verify` when a write must return the server-confirmed event instead of issuing a separate readback.
+
 
 ## Commands
 
@@ -30,6 +35,7 @@ gog --readonly --account user@example.com calendar events --today --json --wrap-
 | --- | --- |
 | `acl` | List calendar ACL |
 | `alias` | Manage calendar aliases |
+| `availability` | Fetch events, participant free/busy, and calendar timezones in one call |
 | `calendars` | List calendars |
 | `changed` | List most recently changed events (including deletions) |
 | `colors` | Show calendar colors |
