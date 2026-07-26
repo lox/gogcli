@@ -186,6 +186,9 @@ Environment:
   short-lived Google access tokens so repeated subprocesses can avoid reopening
   the refresh-token keyring until the access token is near expiry or stored auth
   changes.
+- `default_account=user@example.com` in `config.json` stores non-secret account
+  routing outside the keyring, allowing gog to select an account before checking
+  the access-token cache.
 - `GOG_TIMEZONE=America/New_York` (default output timezone; IANA name or `UTC`; `local` forces local timezone)
 - `GOG_ENABLE_COMMANDS=calendar,tasks,gmail.search` (optional prefix allowlist; dot paths allowed; parent paths allow children)
 - `GOG_ENABLE_COMMANDS_EXACT=calendar.events,gmail.search` (optional exact allowlist; dot paths allowed; parent paths do not allow children)

@@ -40,3 +40,7 @@ make agent-skills-check
 
 Edit the CLI command/help metadata, regenerate, and commit the resulting service-skill
 changes together. Do not hand-edit generated service skills.
+
+Generated skills also describe gog's bounded `Retry-After`-aware handling for
+429 and 5xx responses. Agents should rely on that policy instead of inserting
+fixed sleeps between ordinary commands.

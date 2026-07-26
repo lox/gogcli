@@ -253,6 +253,7 @@ func TestTokenSourceForAccountScopes_UsesAccessTokenCacheBeforeStore(t *testing.
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
+
 	if tok.AccessToken != "cached-access" {
 		t.Fatalf("access token = %q, want cached-access", tok.AccessToken)
 	}
@@ -279,6 +280,7 @@ func TestTokenSourceForAccountScopes_DoesNotUseCacheBeforeRequiredStoredGrant(t 
 	dependencies.AccessTokenCacheDir = func() (string, error) { return cacheDir, nil }
 
 	_, err := tokenSourceForAccountScopesWithStoredScopeCheck(context.Background(), dependencies, "svc", "a@b.com", "default", "id", "secret", []string{"s1"}, true)
+
 	var scopeErr *InsufficientScopeError
 	if !errors.As(err, &scopeErr) {
 		t.Fatalf("expected InsufficientScopeError, got %T: %v", err, err)
@@ -305,6 +307,7 @@ func TestTokenSourceForAccountScopes_WritesAccessTokenCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tokenSourceForAccountScopes: %v", err)
 	}
+
 	if _, tokenErr := ts.Token(); tokenErr != nil {
 		t.Fatalf("Token: %v", tokenErr)
 	}
@@ -313,9 +316,11 @@ func TestTokenSourceForAccountScopes_WritesAccessTokenCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("readAccessTokenCache: %v", err)
 	}
+
 	if entry.AccessToken != "fresh-access" || !entry.Expiry.Equal(expires) {
 		t.Fatalf("unexpected cache entry: %#v", entry)
 	}
+
 	if !reflect.DeepEqual(entry.GrantedScopes, []string{"s1", "s2"}) {
 		t.Fatalf("granted scopes = %#v, want s1/s2", entry.GrantedScopes)
 	}
@@ -1096,6 +1101,72 @@ func TestTokenSourceUsesDependencyTokenStore(t *testing.T) {
 
 	if _, err := tokenSourceForAccountScopesWithStoredScopeCheck(context.Background(), dependencies, "gmail", "a@b.com", "runtime", "id", "secret", []string{"scope"}, false); err != nil {
 		t.Fatalf("tokenSourceForAccountScopes: %v", err)
+	}
+}
+
+func TestAvailableAccountAuthUsesAccessTokenCacheBeforeCredentials(t *testing.T) {
+	cacheDir := t.TempDir()
+
+	scopes := []string{"s1"}
+	if err := writeAccessTokenCache(cacheDir, "default", "a@b.com", scopes, scopes, &oauth2.Token{
+		AccessToken: "cached-access",
+		Expiry:      time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatalf("writeAccessTokenCache: %v", err)
+	}
+
+	ctx, serviceAccounts := testServiceAccountContext(t, context.Background())
+	dependencies, _ := authDependenciesFromContext(ctx)
+	dependencies.ResolveClient = func(_ string, _ string) (string, error) {
+		return "default", nil
+	}
+	dependencies.ReadCredentials = func(string) (config.ClientCredentials, error) {
+		t.Fatal("credential store should not open on cache hit")
+		return config.ClientCredentials{}, errBoom
+	}
+	dependencies.OpenTokens = func() (secrets.Store, error) {
+		t.Fatal("token store should not open on cache hit")
+		return nil, errBoom
+	}
+	dependencies.ServiceAccounts = func() (*config.ServiceAccountStore, error) {
+		return serviceAccounts, nil
+	}
+	dependencies.AccessTokenCacheDir = func() (string, error) {
+		return cacheDir, nil
+	}
+	ctx = WithAuthDependencies(ctx, dependencies)
+
+	ts, err := tokenSourceForAvailableAccountAuthWithStoredScopeCheck(ctx, "svc", "a@b.com", scopes, true)
+	if err != nil {
+		t.Fatalf("tokenSourceForAvailableAccountAuthWithStoredScopeCheck: %v", err)
+	}
+
+	tok, err := ts.Token()
+	if err != nil {
+		t.Fatalf("Token: %v", err)
+	}
+
+	if tok.AccessToken != "cached-access" {
+		t.Fatalf("access token = %q, want cached-access", tok.AccessToken)
+	}
+}
+
+func TestInspectAccessTokenCacheDoesNotExposeTokens(t *testing.T) {
+	cacheDir := t.TempDir()
+	if err := writeAccessTokenCache(cacheDir, "default", "a@b.com", []string{"s1"}, []string{"s1"}, &oauth2.Token{
+		AccessToken: "cached-access",
+		Expiry:      time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatalf("writeAccessTokenCache: %v", err)
+	}
+
+	summary, err := InspectAccessTokenCache(cacheDir, time.Now())
+	if err != nil {
+		t.Fatalf("InspectAccessTokenCache: %v", err)
+	}
+
+	if summary.Entries != 1 || summary.ValidEntries != 1 || summary.NextExpiry.IsZero() {
+		t.Fatalf("summary = %#v", summary)
 	}
 }
 

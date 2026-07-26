@@ -33,7 +33,15 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 	if err != nil {
 		return err
 	}
+	cfg, err := configStore.Read()
+	if err != nil {
+		return err
+	}
 	backendInfo, err := resolveKeyringBackendInfo(ctx)
+	if err != nil {
+		return err
+	}
+	cacheStatus, err := inspectConfiguredAccessTokenCache(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -48,7 +56,17 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 	clientSecretInKeyring := false
 
 	if flags != nil {
-		if a, err := requireAccount(flags); err == nil {
+		a, ok, accountErr := configuredAccount(flags)
+		if accountErr != nil {
+			return accountErr
+		}
+		if !ok {
+			a, ok, accountErr = locallyConfiguredDefaultAccount(flags)
+			if accountErr != nil {
+				return accountErr
+			}
+		}
+		if ok {
 			account = a
 			serviceAccounts, serviceAccountsErr := commandServiceAccountStore(ctx)
 			if serviceAccountsErr != nil {
@@ -66,8 +84,10 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 					credentialsPath = path
 					credentialsExists = exists
 				}
+				if credentials, metadataErr := credentialFiles.ReadMetadata(client); metadataErr == nil {
+					clientSecretInKeyring = strings.TrimSpace(credentials.ClientSecret) == ""
+				}
 			}
-			clientSecretInKeyring = commandClientSecretInKeyring(ctx, client)
 			if file, ok, findErr := serviceAccounts.Existing(normalizeEmail(account), true); findErr != nil {
 				return findErr
 			} else if ok {
@@ -83,6 +103,18 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 	}
 
 	if outfmt.IsJSON(ctx) {
+		cacheResult := map[string]any{
+			"enabled":         cacheStatus.Enabled,
+			"directory":       cacheStatus.Dir,
+			"entries":         cacheStatus.Summary.Entries,
+			"valid_entries":   cacheStatus.Summary.ValidEntries,
+			"expired_entries": cacheStatus.Summary.ExpiredEntries,
+			"invalid_entries": cacheStatus.Summary.InvalidEntries,
+		}
+		if !cacheStatus.Summary.NextExpiry.IsZero() {
+			cacheResult["next_expiry"] = cacheStatus.Summary.NextExpiry
+		}
+
 		return outfmt.WriteJSON(ctx, stdoutWriter(ctx), map[string]any{
 			"config": map[string]any{
 				"path":   configPath,
@@ -92,6 +124,7 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 				"backend": backendInfo.Value,
 				"source":  backendInfo.Source,
 			},
+			"access_token_cache": cacheResult,
 			"account": map[string]any{
 				"email":                      account,
 				"client":                     client,
@@ -108,6 +141,12 @@ func (c *AuthStatusCmd) Run(ctx context.Context, flags *RootFlags) error {
 	u.Out().Linef("config_exists\t%t", configExists)
 	u.Out().Linef("keyring_backend\t%s", backendInfo.Value)
 	u.Out().Linef("keyring_backend_source\t%s", backendInfo.Source)
+	u.Out().Linef("access_token_cache\t%t", cacheStatus.Enabled)
+	u.Out().Linef("access_token_cache_entries\t%d", cacheStatus.Summary.Entries)
+	u.Out().Linef("access_token_cache_valid_entries\t%d", cacheStatus.Summary.ValidEntries)
+	if !cacheStatus.Summary.NextExpiry.IsZero() {
+		u.Out().Linef("access_token_cache_next_expiry\t%s", cacheStatus.Summary.NextExpiry.Format(time.RFC3339))
+	}
 	if account != "" {
 		u.Out().Linef("account\t%s", account)
 		u.Out().Linef("client\t%s", client)
@@ -228,8 +267,8 @@ func (c *AuthRemoveCmd) Run(ctx context.Context, flags *RootFlags) error {
 	if deleteErr := store.DeleteToken(client, email); deleteErr != nil {
 		return deleteErr
 	}
-	if err := clearAccessTokenCache(ctx); err != nil {
-		return err
+	if cacheErr := clearAccessTokenCache(ctx); cacheErr != nil {
+		return cacheErr
 	}
 
 	// Clean up config.json: remove aliases pointing to this email and the

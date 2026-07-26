@@ -2,6 +2,9 @@
 
 ## 0.34.1 - Unreleased
 
+- Auth: make 1Password-backed agent loops cache-safe by enabling access-token caching when selecting the backend, checking cache entries before OAuth credentials or tokens, supporting a non-secret `default_account`, exposing cache health in `auth status` and `auth doctor`, and failing clearly when `--no-input` would require desktop authorization.
+- Calendar: add `calendar availability` to fetch detailed events, participant free/busy data, and calendar timezones in one invocation, plus `calendar update --verify` for server readback after a mutation.
+- Automation: expose bounded `Retry-After`-aware retry behavior in the machine-readable schema and generated agent skills so callers do not add fixed sleeps.
 - Calendar: add `calendar update --remove-meet` to clear only an event's Google Meet conference data before attaching another conferencing provider.
 - Docs: preserve external and internal text-run link targets in `docs cat --chips`, JSON, tab, table, and numbered output while keeping default text unchanged. (#917, #921) — thanks @neo-wanderer.
 - Gmail: enforce per-account no-send guards before dry-run exits for first-class and Discovery send paths while preserving no-guard keyring avoidance. (#915, #916) — thanks @veteranbv.

@@ -685,18 +685,23 @@ gog auth keyring 1password
 gog config set onepassword_auth desktop
 gog config set onepassword_account 'Your 1Password account name'
 gog config set onepassword_vault <vault-id>
+gog config set default_account you@example.com
 gog auth list --check
 ```
 
 The equivalent `GOG_1PASSWORD_*` environment variables override config values.
 `OP_SERVICE_ACCOUNT_TOKEN` is always read from the environment, not config.
-For agent loops that spawn many short-lived `gog` processes, opt in to the
-short-lived access-token cache so successful calls can avoid reopening
-1Password until the Google access token is near expiry:
+Selecting the 1Password backend enables the short-lived access-token cache so
+successful calls avoid reopening 1Password until the Google access token is
+near expiry. You can also manage it explicitly:
 
 ```bash
 gog config set access_token_cache true
 ```
+
+`default_account` is non-secret routing metadata. Setting it prevents account
+auto-selection from opening 1Password before gog can check the token cache.
+Use `gog auth status` to inspect cache health without opening the secret store.
 
 The 1Password backend stores each gog keyring entry as an API Credential item
 titled `gogcli-keyring`. The item `username` field stores the gog keyring key,

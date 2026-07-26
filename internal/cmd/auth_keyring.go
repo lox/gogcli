@@ -94,6 +94,11 @@ func (c *AuthKeyringCmd) Run(ctx context.Context, flags *RootFlags) error {
 		return err
 	}
 	cfg.KeyringBackend = backend
+	cacheEnabled := cfg.AccessTokenCache
+	if backend == secrets.KeyringBackendOnePassword {
+		cfg.AccessTokenCache = true
+		cacheEnabled = true
+	}
 	if err := store.Write(cfg); err != nil {
 		return err
 	}
@@ -120,9 +125,10 @@ func (c *AuthKeyringCmd) Run(ctx context.Context, flags *RootFlags) error {
 	}
 	if outfmt.IsJSON(ctx) {
 		return outfmt.WriteJSON(ctx, stdoutWriter(ctx), map[string]any{
-			"written":         true,
-			"path":            path,
-			"keyring_backend": backend,
+			"written":            true,
+			"path":               path,
+			"keyring_backend":    backend,
+			"access_token_cache": cacheEnabled,
 		})
 	}
 
@@ -133,5 +139,6 @@ func (c *AuthKeyringCmd) Run(ctx context.Context, flags *RootFlags) error {
 	u.Out().Linef("written\ttrue")
 	u.Out().Linef("path\t%s", path)
 	u.Out().Linef("keyring_backend\t%s", backend)
+	u.Out().Linef("access_token_cache\t%t", cacheEnabled)
 	return nil
 }

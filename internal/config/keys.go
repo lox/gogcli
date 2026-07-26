@@ -11,6 +11,7 @@ import (
 type Key string
 
 const (
+	configFalse                 = "false"
 	KeyTimezone             Key = "timezone"
 	KeyKeyringBackend       Key = "keyring_backend"
 	KeyOnePasswordAuth      Key = "onepassword_auth"
@@ -19,6 +20,7 @@ const (
 	KeyOnePasswordItemTitle Key = "onepassword_item_title"
 	KeyOnePasswordTimeout   Key = "onepassword_timeout"
 	KeyAccessTokenCache     Key = "access_token_cache"
+	KeyDefaultAccount       Key = "default_account"
 	KeyGmailNoSend          Key = "gmail_no_send"
 	KeyYoutubeAPIKey        Key = "youtube_api_key"
 	KeyPlacesAPIKey         Key = "places_api_key"
@@ -41,6 +43,7 @@ var keyOrder = []Key{
 	KeyOnePasswordItemTitle,
 	KeyOnePasswordTimeout,
 	KeyAccessTokenCache,
+	KeyDefaultAccount,
 	KeyGmailNoSend,
 	KeyYoutubeAPIKey,
 	KeyPlacesAPIKey,
@@ -192,7 +195,28 @@ var keySpecs = map[Key]KeySpec{
 			cfg.AccessTokenCache = false
 		},
 		EmptyHint: func() string {
-			return "false"
+			return configFalse
+		},
+	},
+	KeyDefaultAccount: {
+		Key: KeyDefaultAccount,
+		Get: func(cfg File) string {
+			return cfg.DefaultAccount
+		},
+		Set: func(cfg *File, value string) error {
+			value = strings.TrimSpace(value)
+			if value == "" || !strings.Contains(value, "@") {
+				return fmt.Errorf("%w: %q (expected an email address)", errInvalidDefaultAccount, value)
+			}
+			cfg.DefaultAccount = strings.ToLower(value)
+
+			return nil
+		},
+		Unset: func(cfg *File) {
+			cfg.DefaultAccount = ""
+		},
+		EmptyHint: func() string {
+			return "(not set; falls back to the secret store)"
 		},
 	},
 	KeyGmailNoSend: {
@@ -268,6 +292,7 @@ var (
 	errConfigKeyCannotUnset      = errors.New("config key cannot be unset")
 	errInvalidConfigBool         = errors.New("invalid boolean")
 	errInvalidOnePasswordTimeout = errors.New("invalid onepassword_timeout")
+	errInvalidDefaultAccount     = errors.New("invalid default_account")
 )
 
 func (k Key) String() string {
@@ -353,7 +378,7 @@ func parseConfigBool(value string) (bool, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "1", "true", "yes", "y", "on":
 		return true, nil
-	case "0", "false", "no", "n", "off":
+	case "0", configFalse, "no", "n", "off":
 		return false, nil
 	default:
 		return false, fmt.Errorf("%w: %q (use true or false)", errInvalidConfigBool, value)
@@ -365,5 +390,5 @@ func boolConfigString(value bool) string {
 		return "true"
 	}
 
-	return "false"
+	return configFalse
 }

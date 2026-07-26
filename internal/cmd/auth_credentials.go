@@ -98,8 +98,8 @@ func (c *AuthCredentialsSetCmd) Run(ctx context.Context, flags *RootFlags) error
 	if writeErr := credentialStore.Write(client, creds, c.Insecure); writeErr != nil {
 		return writeErr
 	}
-	if err := clearAccessTokenCache(ctx); err != nil {
-		return err
+	if cacheErr := clearAccessTokenCache(ctx); cacheErr != nil {
+		return cacheErr
 	}
 
 	outPath, err := credentialStore.PathFor(client)
@@ -388,11 +388,6 @@ func commandOAuthCredentialsStore(ctx context.Context) (*oauthclient.Credentials
 	}
 
 	return oauthclient.NewCredentialsStore(files, secretStore)
-}
-
-func commandClientSecretInKeyring(ctx context.Context, client string) bool {
-	store, err := commandOAuthCredentialsStore(ctx)
-	return err == nil && store.ClientSecretInKeyring(client)
 }
 
 // accountsForClient returns emails that have tokens stored under the given client.

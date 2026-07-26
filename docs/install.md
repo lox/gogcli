@@ -87,12 +87,16 @@ gog auth keyring 1password
 gog config set onepassword_auth desktop
 gog config set onepassword_account 'Your 1Password account name'
 gog config set onepassword_vault replace-with-vault-id
-gog config set access_token_cache true
+gog config set default_account you@example.com
 ```
 
 Items are created as API Credential entries titled `gogcli-keyring` by default;
 set `Environment=GOG_1PASSWORD_ITEM_TITLE=...` only if you want a different
 title.
+
+Selecting the 1Password backend enables the short-lived access-token cache.
+The non-secret `default_account` keeps account selection outside 1Password, and
+`gog auth status` reports whether the cache has usable entries.
 
 Changing the configured backend does not copy existing tokens, defaults, or
 client credentials. Export required tokens before switching, then import or

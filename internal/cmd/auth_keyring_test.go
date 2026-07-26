@@ -87,6 +87,31 @@ func TestAuthKeyring_WritesConfig_Shorthand(t *testing.T) {
 	}
 }
 
+func TestAuthKeyringOnePasswordEnablesAccessTokenCache(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg-config"))
+	t.Setenv("GOG_KEYRING_BACKEND", "")
+
+	var stdout, stderr bytes.Buffer
+	u, err := ui.New(ui.Options{Stdout: &stdout, Stderr: &stderr, Color: "never"})
+	if err != nil {
+		t.Fatalf("ui new: %v", err)
+	}
+	ctx := withTestRuntime(outfmt.WithMode(ui.WithUI(context.Background(), u), outfmt.Mode{}), func(*app.Runtime) {})
+	if runErr := runKong(t, &AuthKeyringCmd{}, []string{"1password"}, ctx, nil); runErr != nil {
+		t.Fatalf("run: %v", runErr)
+	}
+
+	cfg, err := defaultConfigStoreForTest(t).Read()
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if cfg.KeyringBackend != secrets.KeyringBackendOnePassword || !cfg.AccessTokenCache {
+		t.Fatalf("config = %#v", cfg)
+	}
+}
+
 func TestAuthKeyringWritesInjectedConfigStore(t *testing.T) {
 	t.Setenv("GOG_KEYRING_BACKEND", "")
 

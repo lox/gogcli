@@ -224,6 +224,7 @@ type CalendarUpdateCmd struct {
 	WorkingDeskId         string   `name:"working-desk-id" help:"Working location desk ID"`
 	WorkingCustomLabel    string   `name:"working-custom-label" help:"Working location custom label"`
 	SendUpdates           string   `name:"send-updates" help:"Notification mode: all, externalOnly, none (default: none)"`
+	Verify                bool     `name:"verify" help:"Read the event back after updating and return the verified server state"`
 	resolvedPlace         *calendarPlace
 	createdZoomMeetingID  string
 }
@@ -428,6 +429,13 @@ func (c *CalendarUpdateCmd) Run(ctx context.Context, kctx *kong.Context, flags *
 		if err := truncateParentRecurrence(ctx, mutation.svc, mutation.calendarID, plan.EventID, parentRecurrence, plan.OriginalStartTime, plan.SendUpdates); err != nil {
 			return err
 		}
+	}
+	if c.Verify {
+		verified, verifyErr := mutation.svc.Events.Get(mutation.calendarID, targetEventID).Context(ctx).Do()
+		if verifyErr != nil {
+			return fmt.Errorf("verify updated event: %w", verifyErr)
+		}
+		updated = verified
 	}
 	return mutation.writeEvent(ctx, updated)
 }

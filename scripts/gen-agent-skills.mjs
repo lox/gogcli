@@ -66,6 +66,12 @@ function skillMarkdown(service, command) {
     `| \`${child.name}\` | ${cleanText(child.help) || "See command help."} |`,
   );
   const example = examples[service] || `gog --readonly --account user@example.com ${service} --help`;
+  const serviceGuidance = service === "calendar"
+    ? `
+- Use \`calendar availability\` to fetch detailed events, participant free/busy, and calendar timezones in one call.
+- Use \`calendar update --verify\` when a write must return the server-confirmed event instead of issuing a separate readback.
+`
+    : "";
   return `---
 name: gog-${service}
 description: "${title} operations through gog."
@@ -91,6 +97,8 @@ ${example}
 - Use \`--readonly\` when the task must not mutate Google data.
 - Use \`--no-input\` in automation and \`--dry-run\` before supported writes.
 - Confirm the exact account, object, and mutation before any write or delete.
+- Gog honors \`Retry-After\` and retries bounded 429/5xx responses; do not add fixed sleeps between ordinary calls.
+${serviceGuidance}
 
 ## Commands
 

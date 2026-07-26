@@ -181,10 +181,26 @@ func openOnePasswordKeyring(store *config.ConfigStore, serviceName string) (keyr
 
 	items, err := newOnePasswordItemsClient(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("open 1Password keyring: %w", err)
+		return nil, wrapOnePasswordOpenError(err, cfg.authMode)
 	}
 
 	return newOnePasswordKeyring(items, cfg), nil
+}
+
+func wrapOnePasswordOpenError(err error, authMode string) error {
+	if err == nil {
+		return nil
+	}
+
+	if authMode == onePasswordAuthDesktop && strings.Contains(strings.ToLower(err.Error()), "denied authorization") {
+		return fmt.Errorf(
+			"open 1Password keyring: desktop authorization was denied; unlock 1Password and approve gog, then retry; "+
+				"for repeated agent calls run `gog config set access_token_cache true`: %w",
+			err,
+		)
+	}
+
+	return fmt.Errorf("open 1Password keyring: %w", err)
 }
 
 func onePasswordConfigFromEnv(store *config.ConfigStore, serviceName string) (onePasswordConfig, error) {

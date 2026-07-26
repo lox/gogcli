@@ -163,6 +163,7 @@ func executeWithRuntime(args []string, runtime *app.Runtime) (err error) {
 		return reportEarlyError(runtimeIO.Err, wrapParseError(err))
 	}
 	cli.diagnostics = runtimeIO.Err
+	installNonInteractiveSecretStoreGuards(runtime, cli.NoInput)
 	cli.authOperations = runtime.Auth
 	cli.authMode = googleapi.ParseAuthMode(os.Getenv("GOG_AUTH_MODE"))
 	applyExplicitOutputModePrecedence(kctx, &cli.RootFlags)

@@ -72,6 +72,26 @@ func (c *AuthDoctorCmd) Run(ctx context.Context, _ *RootFlags) error {
 		addKeyringEnvChecks(ctx, add, backendInfo)
 	}
 
+	if configErr == nil {
+		cfg, readErr := configStore.Read()
+		if readErr != nil {
+			add("access_token_cache", doctorError, readErr.Error(), "")
+		} else {
+			cache, cacheErr := inspectConfiguredAccessTokenCache(ctx, cfg)
+			switch {
+			case cacheErr != nil:
+				add("access_token_cache", doctorError, cacheErr.Error(), "")
+			case !cache.Enabled && backendErr == nil && backendInfo.Value == secrets.KeyringBackendOnePassword:
+				add("access_token_cache", doctorWarn, "disabled with the 1Password backend", "run `gog config set access_token_cache true` to avoid repeated desktop authorization")
+			case !cache.Enabled:
+				add("access_token_cache", doctorOK, "disabled", "")
+			default:
+				detail := fmt.Sprintf("enabled; %d valid of %d entries", cache.Summary.ValidEntries, cache.Summary.Entries)
+				add("access_token_cache", doctorOK, detail, "")
+			}
+		}
+	}
+
 	store, storeErr := openAuthSecretsStore(ctx)
 	if storeErr != nil {
 		status, hint := classifyAuthDoctorError(storeErr)
